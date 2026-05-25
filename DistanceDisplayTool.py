@@ -41,6 +41,16 @@ class DistanceDisplayController(QObject):
         last_point = pts[-1]
         mouse_point = self.canvas.getCoordinateTransform().toMapCoordinates(event.pos())
         distance = self.distance_calculator.measureLine(last_point, mouse_point)
+        
+        total_distance = 0.0
+        
+        if len(pts) >= 2:
+            # sum distances between existing vertices
+            for i in range(1, len(pts)):
+                total_distance += self.distance_calculator.measureLine(pts[i-1], pts[i])
+        
+        # add distance from last vertex to cursor
+        total_distance += distance
 
         layer = self.iface.activeLayer()
         surface = None
@@ -52,9 +62,9 @@ class DistanceDisplayController(QObject):
             polygon_geom = QgsGeometry.fromPolygonXY([polygon_points])
             surface = self.distance_calculator.measureArea(polygon_geom)
 
-        self.show_measurements(distance, surface, mouse_point)
+        self.show_measurements(distance, total_distance, surface, mouse_point)
 
-    def show_measurements(self, distance, surface, position):
+    def show_measurements(self, distance, total_distance, surface, position):
         self.clear_annotation()
 
         annotation = QgsTextAnnotation()
@@ -70,7 +80,8 @@ class DistanceDisplayController(QObject):
             padding: 6px 12px;
             box-shadow: 3px 3px 8px rgba(0,0,0,0.5);
             ">
-            Distance: <span style="color:#4CAF50;">{distance:.2f} m</span>"""
+            Segment: <span style="color:#4CAF50;">{distance:.2f} m</span>
+            Total: <span style="color:#FFC107;">{total_distance:.2f} m</span>"""
 
         if surface is not None:
             html_text += f"""<br/>
@@ -83,9 +94,9 @@ class DistanceDisplayController(QObject):
         annotation.setDocument(doc)
 
         if surface is not None:
-            annotation.setFrameSize(QSizeF(160, 60)) 
+            annotation.setFrameSize(QSizeF(160, 90)) 
         else:
-            annotation.setFrameSize(QSizeF(160, 35))  
+            annotation.setFrameSize(QSizeF(160, 60))  
         self.text_item = QgsMapCanvasAnnotationItem(annotation, self.canvas)
         self.text_item.setZValue(1000)
 
